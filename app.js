@@ -1,4 +1,4 @@
-import { firebaseConfig } from "./firebase-config.js?v=202612281458";
+import { firebaseConfig } from "./firebase-config.js?v=202612281816";
 
 const PEOPLE = [
   { name: "Pranjal",      img: "avatars/pranjal.jpg" },
@@ -385,6 +385,7 @@ function personCard(name, mode, rows, isYou) {
   );
   head.append(img, who);
   card.append(head);
+  if (isYou && mode === "pay") card.append(ledgerBlock(name, "pay", sum)); // your entries → your total, then who gets what
   for (const r of rows) {
     const other = mode === "pay" ? r.to : r.from;
     const row = el("div", "pcard-row");
