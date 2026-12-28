@@ -6,10 +6,12 @@ service cloud.firestore {
     }
     function validExpense() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['paidBy', 'amount', 'note', 'addedBy', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['paidBy', 'amount', 'note', 'addedBy', 'createdAt', 'updatedAt', 'splitBetween'])
         && d.keys().hasAll(['paidBy', 'amount', 'note', 'addedBy', 'createdAt'])
         && validPerson(d.paidBy) && validPerson(d.addedBy)
         && d.amount is number && d.amount > 0 && d.amount < 10000000
+        && (!('splitBetween' in d) || (d.splitBetween is list && d.splitBetween.size() >= 1
+            && d.splitBetween.size() <= 4 && d.splitBetween.hasOnly(['Pranjal', 'Nayan Jyoti', 'Gaurav', 'Mriganka Das'])))
         && d.note is string && d.note.size() > 0 && d.note.size() <= 80;
     }
 

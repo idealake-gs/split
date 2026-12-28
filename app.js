@@ -71,6 +71,9 @@ function normalize(id, d) {
     addedBy: d.addedBy,
     amount: Number(d.amount) || 0,
     note: d.note || "",
+    splitBetween: Array.isArray(d.splitBetween) && d.splitBetween.length
+      ? PEOPLE.map((p) => p.name).filter((n) => d.splitBetween.includes(n))
+      : PEOPLE.map((p) => p.name), // older entries: everyone
     createdAt: typeof t === "number" ? t : t?.toMillis?.() ?? Date.now(),
   };
 }
@@ -79,12 +82,6 @@ function normalize(id, d) {
 
 const $ = (id) => document.getElementById(id);
 const inr = (n) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const fmtDate = (ms) => {
-  const d = new Date(ms);
-  const day = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-  const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toUpperCase();
-  return `${day} · ${time}`;
-};
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -158,10 +155,20 @@ function renderList() {
     const main = el("div", "card-main");
     const top = el("div", "card-top");
     top.append(el("span", "card-note", r.note), el("span", "card-amt", inr(r.amount)));
-    const meta = el("div", "card-meta");
-    meta.append(`Paid by ${r.paidBy}`, document.createElement("br"));
-    meta.append(fmtDate(r.createdAt) + (r.addedBy && r.addedBy !== r.paidBy ? ` · added by ${r.addedBy}` : ""));
-    main.append(top, meta);
+    const meta = el("div", "card-meta", `Paid by ${r.paidBy}`);
+    const n = r.splitBetween.length;
+    const split = el("div", "card-split");
+    split.append(el("div", "card-split-text", `Split ${n} ${n === 1 ? "way" : "ways"} · ${inr(Math.round((r.amount / n) * 100) / 100)} each`));
+    const stack = el("div", "avatar-stack");
+    for (const name of r.splitBetween) {
+      const a = el("img");
+      a.src = imgOf(name);
+      a.alt = name;
+      a.title = name;
+      stack.append(a);
+    }
+    split.append(stack);
+    main.append(top, meta, split);
     const more = el("button", "more-btn", "⋯");
     more.type = "button";
     more.setAttribute("aria-label", `Options for ${r.note}`);
@@ -210,6 +217,24 @@ $("menu").addEventListener("click", async (e) => {
 const payer = $("payer"), amount = $("amount"), note = $("note"), saveBtn = $("save-btn");
 PEOPLE.forEach((p) => payer.append(new Option(p.name, p.name)));
 
+const splitSet = new Set(PEOPLE.map((p) => p.name));
+const pillWrap = $("pills");
+PEOPLE.forEach((p) => {
+  const b = el("button", "pill");
+  b.type = "button";
+  b.dataset.name = p.name;
+  const img = el("img");
+  img.src = p.img;
+  img.alt = "";
+  b.append(img, el("span", "", p.name), el("span", "tick", "✓"));
+  b.addEventListener("click", () => {
+    if (splitSet.has(p.name)) splitSet.delete(p.name);
+    else splitSet.add(p.name);
+    syncForm();
+  });
+  pillWrap.append(b);
+});
+
 function openForm(expense) {
   state.editing = expense;
   $("form-title").textContent = expense ? "Edit expense" : "Add expense";
@@ -217,6 +242,8 @@ function openForm(expense) {
   payer.value = expense ? expense.paidBy : state.user;
   amount.value = expense ? String(expense.amount) : "";
   note.value = expense ? expense.note : "";
+  splitSet.clear();
+  (expense ? expense.splitBetween : PEOPLE.map((p) => p.name)).forEach((n) => splitSet.add(n));
   syncForm();
   // no Back when there is nothing to go back to
   $("back-btn").hidden = !(state.expenses && state.expenses.length);
@@ -230,7 +257,16 @@ function parseAmount() {
 }
 function syncForm() {
   $("payer-avatar").src = imgOf(payer.value);
-  saveBtn.disabled = !(parseAmount() > 0 && note.value.trim());
+  pillWrap.querySelectorAll(".pill").forEach((b) => {
+    const on = splitSet.has(b.dataset.name);
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  const n = splitSet.size, amt = parseAmount();
+  $("split-hint").textContent = n === 0
+    ? "Select at least one person"
+    : `${amt > 0 ? inr(Math.round((amt / n) * 100) / 100) + " each · " : ""}${n} ${n === 1 ? "person" : "people"}`;
+  saveBtn.disabled = !(amt > 0 && note.value.trim() && n > 0);
 }
 payer.addEventListener("change", syncForm);
 note.addEventListener("input", syncForm);
@@ -251,6 +287,7 @@ $("expense-form").addEventListener("submit", async (e) => {
     paidBy: payer.value,
     amount: parseAmount(),
     note: note.value.trim().slice(0, 80),
+    splitBetween: PEOPLE.map((p) => p.name).filter((n) => splitSet.has(n)),
     addedBy: state.editing?.addedBy || state.user,
   };
   saveBtn.disabled = true;
