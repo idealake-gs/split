@@ -1,4 +1,4 @@
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig } from "./firebase-config.js?v=202612281401";
 
 const PEOPLE = [
   { name: "Pranjal",      img: "avatars/pranjal.jpg" },
