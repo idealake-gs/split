@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>Split</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+
+    <div id="banner" class="banner" hidden>Demo mode: saved on this device only. Add Firebase config to share online.</div>
+
+    <!-- Screen 1: who are you -->
+    <section id="screen-login" class="screen" hidden>
+      <header class="hero">
+        <h1 class="large-title">Split</h1>
+        <p class="subtitle">Who's adding expenses?</p>
+      </header>
+      <div id="tiles" class="tiles"></div>
+    </section>
+
+    <!-- Screen 2: expense list -->
+    <section id="screen-list" class="screen" hidden>
+      <div class="topbar">
+        <div class="me"><img id="me-avatar" alt=""><span id="me-name"></span></div>
+        <button id="switch-btn" class="link-btn" type="button">Switch</button>
+      </div>
+      <header class="hero">
+        <h1 class="large-title">Expenses</h1>
+        <p id="summary" class="subtitle"></p>
+      </header>
+      <div id="cards" class="cards"></div>
+      <div class="bottom-bar">
+        <button id="add-btn" class="btn primary" type="button">+ Add expense</button>
+      </div>
+    </section>
+
+    <!-- Screen 3: add / edit expense -->
+    <section id="screen-form" class="screen" hidden>
+      <div class="topbar">
+        <button id="back-btn" class="link-btn" type="button">‹ Back</button>
+      </div>
+      <header class="hero">
+        <h1 id="form-title" class="title">Add expense</h1>
+      </header>
+      <form id="expense-form" class="form" autocomplete="off" novalidate>
+        <label class="field">
+          <span class="label">Who paid?</span>
+          <span class="select-wrap">
+            <img id="payer-avatar" alt="">
+            <select id="payer" class="input"></select>
+          </span>
+        </label>
+
+        <label class="field">
+          <span class="label">Amount (INR)</span>
+          <span class="amount-wrap input">
+            <span class="rupee">₹</span>
+            <input id="amount" type="text" inputmode="decimal" placeholder="0.00" aria-label="Amount in rupees">
+          </span>
+        </label>
+
+        <label class="field">
+          <span class="label">What for?</span>
+          <input id="note" class="input" type="text" maxlength="80" placeholder="e.g. Dinner, Cab, Groceries">
+        </label>
+
+        <div class="bottom-bar">
+          <button id="save-btn" class="btn primary" type="submit" disabled>+ Add expense</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="menu" class="menu" hidden role="menu">
+      <button type="button" role="menuitem" data-act="edit">Edit</button>
+      <button type="button" role="menuitem" data-act="delete" class="danger">Delete</button>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
