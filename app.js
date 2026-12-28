@@ -1,4 +1,4 @@
-import { firebaseConfig } from "./firebase-config.js?v=202612281816";
+import { firebaseConfig } from "./firebase-config.js?v=202612281928";
 
 const PEOPLE = [
   { name: "Pranjal",      img: "avatars/pranjal.jpg" },
@@ -343,65 +343,69 @@ function entryEffect(e, p) {
   const rem = paise - base * who.length;
   return (e.paidBy === p ? paise - rem : 0) - (who.includes(p) ? base : 0);
 }
-const fmtSigned = (p) => (p < 0 ? "−" : "") + inrP(Math.abs(p));
+const fmtNet = (p) => (p > 0 ? "+" : p < 0 ? "−" : "") + inrP(Math.abs(p));
 
-// Itemised "how does this add up" block for a debtor's amount
-function ledgerBlock(person, mode, toMe) {
-  const wrap = el("div", "ledger");
-  const line = (label, text, cls) => {
-    const r = el("div", "ledger-row" + (cls ? " " + cls : ""));
-    r.append(el("span", "", label), el("span", "", text));
-    wrap.append(r);
-  };
-  let owed = 0;
-  for (const e of splitRows) {
-    const eff = entryEffect(e, person);
-    if (eff === 0) continue;
-    owed -= eff;
-    line(e.note, fmtSigned(-eff));
+let splitRows = [];
+const involves = (e, p) => e.paidBy === p || (e.splitBetween.length ? e.splitBetween : PEOPLE.map((x) => x.name)).includes(p);
+
+// "Your account": every entry that involves you, with what you paid vs your share
+function accountBlock(me, netMe) {
+  const wrap = el("div", "ledger account");
+  const mine = splitRows.filter((e) => involves(e, me));
+  for (const e of mine) {
+    const eff = entryEffect(e, me);
+    const paid = e.paidBy === me ? Math.round(e.amount * 100) : 0;
+    const row = el("div", "ledger-row");
+    row.append(el("span", "", e.note), el("span", eff > 0 ? "pos" : "", fmtNet(eff)));
+    wrap.append(row);
+    const inSplit = !e.splitBetween.length || e.splitBetween.includes(me);
+    wrap.append(el("div", "ledger-sub", `You paid ${inrP(paid)} · your share ${inSplit ? inrP(paid - eff) : "₹0"}`));
   }
-  const others = splitTransfers.filter((t) => t.from === person && (mode === "get" ? t.to !== state.user : false));
+  const total = el("div", "ledger-row total");
+  total.append(el("span", "", netMe > 0 ? "You get back" : netMe < 0 ? "You owe" : "All settled"), el("span", "", inrP(Math.abs(netMe))));
+  wrap.append(total);
+
+  const others = splitRows.filter((e) => !involves(e, me));
   if (others.length) {
-    line(`${person === state.user ? "You owe" : person + " owes"} in total`, inrP(owed), "total");
-    others.forEach((t) => line(`Paid separately to ${t.to}`, "−" + inrP(t.paise)));
-    line("Comes to you", inrP(toMe), "total");
-  } else {
-    line("Total", inrP(owed), "total");
+    const d = el("details", "ledger-more");
+    d.append(el("summary", "", `${others.length} ${others.length === 1 ? "entry doesn't" : "entries don't"} involve you`));
+    for (const e of others) {
+      const who = (e.splitBetween.length ? e.splitBetween : PEOPLE.map((x) => x.name)).join(", ");
+      d.append(el("div", "ledger-sub", `${e.note} · ${inrP(Math.round(e.amount * 100))} · ${who}`));
+    }
+    wrap.append(d);
   }
   return wrap;
 }
 
-function personCard(name, mode, rows, isYou) {
-  const card = el("div", "pcard" + (isYou ? " you" : ""));
+// plain card: one person and who they pay (no ledger)
+function payCard(name, rows, me) {
+  const card = el("div", "pcard" + (name === me ? " you" : ""));
   const head = el("div", "pcard-head");
   const img = el("img");
   img.src = imgOf(name);
   img.alt = "";
-  const sum = rows.reduce((s, r) => s + r.paise, 0);
   const who = el("div", "pcard-who");
   who.append(
-    el("div", "pcard-name", isYou ? `${name} (you)` : name),
-    el("div", "pcard-sum", `${mode === "pay" ? "pays" : "gets"} ${inrP(sum)}`)
+    el("div", "pcard-name", name === me ? `${name} (you)` : name),
+    el("div", "pcard-sum", `pays ${inrP(rows.reduce((s, r) => s + r.paise, 0))}`)
   );
   head.append(img, who);
   card.append(head);
-  if (isYou && mode === "pay") card.append(ledgerBlock(name, "pay", sum)); // your entries → your total, then who gets what
-  for (const r of rows) {
-    const other = mode === "pay" ? r.to : r.from;
-    const row = el("div", "pcard-row");
-    const left = el("span", "pcard-other");
-    const a = el("img");
-    a.src = imgOf(other);
-    a.alt = "";
-    left.append(el("span", "pcard-dir", mode === "pay" ? "to" : "from"), a, other);
-    row.append(left, el("span", "pcard-amt", inrP(r.paise)));
-    card.append(row);
-    if (isYou && mode === "get") card.append(ledgerBlock(other, "get", r.paise));
-  }
+  for (const r of rows) card.append(payRow("to", r.to, r.paise));
   return card;
 }
+function payRow(dir, name, paise) {
+  const row = el("div", "pcard-row");
+  const left = el("span", "pcard-other");
+  const a = el("img");
+  a.src = imgOf(name);
+  a.alt = "";
+  left.append(el("span", "pcard-dir", dir), a, name);
+  row.append(left, el("span", "pcard-amt", inrP(paise)));
+  return row;
+}
 
-let splitRows = [], splitTransfers = [];
 function renderSplit() {
   const rows = state.expenses || [];
   splitRows = rows;
@@ -413,15 +417,16 @@ function renderSplit() {
     return;
   }
   const { net, transfers, total } = computeSplit(rows);
-  splitTransfers = transfers;
   $("split-sub").textContent = `Based on ${rows.length} ${rows.length === 1 ? "expense" : "expenses"} · ${inrP(total)}`;
 
   const me = state.user, mine = net[me];
+  const myPays = transfers.filter((t) => t.from === me);
+  const myGets = transfers.filter((t) => t.to === me);
   const hero = el("div", "hero-card " + (mine > 0 ? "get" : mine < 0 ? "owe" : "even"));
   if (mine === 0) {
     hero.append(el("div", "hero-label", "You're all settled"), el("div", "hero-amt", "₹0"));
   } else {
-    const n = transfers.filter((t) => (mine > 0 ? t.to : t.from) === me).length;
+    const n = (mine > 0 ? myGets : myPays).length;
     hero.append(
       el("div", "hero-label", mine > 0 ? "You get back" : "You owe"),
       el("div", "hero-amt", inrP(Math.abs(mine))),
@@ -430,18 +435,29 @@ function renderSplit() {
   }
   body.append(hero);
 
-  if (!transfers.length) return;
-  body.append(el("h2", "section-title", "Who pays whom"));
-  const list = el("div", "pcards");
-  const payers = [...new Set(transfers.map((t) => t.from))];
-  // your own card first
-  if (mine > 0) list.append(personCard(me, "get", transfers.filter((t) => t.to === me), true));
-  const ordered = payers.includes(me) ? [me, ...payers.filter((p) => p !== me)] : payers;
-  for (const p of ordered) list.append(personCard(p, "pay", transfers.filter((t) => t.from === p), p === me));
-  body.append(list);
+  // 1. Your account
+  body.append(el("h2", "section-title", "Your account"), accountBlock(me, mine));
 
-  const idle = PEOPLE.map((p) => p.name).filter((n) => n !== me && !payers.includes(n));
-  if (idle.length) body.append(el("p", "hint", `Nothing to pay: ${idle.join(", ")}`));
+  // 2. How you get paid / how you pay
+  if (mine !== 0) {
+    body.append(el("h2", "section-title", mine > 0 ? "How you get paid" : "How you pay"));
+    const card = el("div", "pcard");
+    for (const t of mine > 0 ? myGets : myPays) card.append(payRow(mine > 0 ? "from" : "to", mine > 0 ? t.from : t.to, t.paise));
+    body.append(card);
+  }
+
+  // 3. Everyone's payments (collapsed)
+  if (transfers.length) {
+    const d = el("details", "all-pay");
+    d.append(el("summary", "", "Everyone's payments"));
+    const list = el("div", "pcards");
+    const payers = [...new Set(transfers.map((t) => t.from))];
+    for (const p of payers) list.append(payCard(p, transfers.filter((t) => t.from === p), me));
+    d.append(list);
+    const idle = PEOPLE.map((p) => p.name).filter((n) => !payers.includes(n));
+    if (idle.length) d.append(el("p", "hint", `Nothing to pay: ${idle.join(", ")}`));
+    body.append(d);
+  }
 }
 
 $("split-btn").addEventListener("click", () => { renderSplit(); show("split"); });

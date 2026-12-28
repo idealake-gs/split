@@ -215,3 +215,16 @@ body { min-height: 100vh; min-height: 100dvh; }
 .ledger-row span:first-child { overflow-wrap: anywhere; }
 .ledger-row span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ledger-row.total { font-weight: 700; color: var(--text); border-top: 1px solid #e4e4ea; margin-top: 4px; padding-top: 7px; }
+
+/* Your account */
+.ledger.account { background: var(--card); padding: 14px 16px; font-size: 15px; color: var(--text); box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+.ledger.account .ledger-row { padding-top: 10px; }
+.ledger.account .ledger-row.total { font-size: 17px; margin-top: 12px; }
+.ledger-sub { font-size: 13px; color: var(--muted); line-height: 1.4; padding: 0 0 2px; }
+.ledger .pos { color: #16a34a; }
+.ledger-more { margin-top: 12px; padding-top: 10px; border-top: 1px solid #eeeef2; }
+.ledger-more summary, .all-pay summary { cursor: pointer; font-size: 15px; color: var(--accent); padding: 6px 0; }
+.ledger-more .ledger-sub { padding: 4px 0; }
+.all-pay { margin-top: 24px; }
+.all-pay summary { font-weight: 600; padding: 10px 0; }
+.all-pay .pcards { margin-top: 8px; }
