@@ -176,3 +176,42 @@ body { min-height: 100vh; min-height: 100dvh; }
 .pill.on img { opacity: 1; }
 .pill.on .tick { display: inline; }
 .hint { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+
+/* Top bar user pill */
+.user-pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 6px;
+  background: var(--card); border: 1.5px solid var(--border); border-radius: 999px;
+  font: inherit; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer;
+}
+.user-pill img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.user-pill .caret { width: 16px; height: 16px; color: var(--muted); flex: none; }
+.back-btn { display: inline-flex; align-items: center; gap: 8px; }
+.back-btn svg { width: 20px; height: 20px; }
+
+/* Split screen */
+.hero-card { border-radius: 20px; padding: 22px 20px; color: #fff; background: var(--accent); }
+.hero-card.get { background: #16a34a; }
+.hero-card.owe { background: #e11d48; }
+.hero-card.even { background: #6b7280; }
+.hero-label { font-size: 15px; font-weight: 600; opacity: .9; }
+.hero-amt { font-size: 40px; font-weight: 700; letter-spacing: -1px; margin: 4px 0; }
+.hero-sub { font-size: 15px; opacity: .9; }
+.section-title { font-size: 20px; font-weight: 700; margin: 28px 0 12px; }
+.pcards { display: flex; flex-direction: column; gap: 12px; }
+.pcard { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 6px rgba(0,0,0,.05); border: 1.5px solid transparent; }
+.pcard.you { border-color: var(--accent); }
+.pcard-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #eeeef2; }
+.pcard-head img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.pcard-name { font-size: 17px; font-weight: 600; }
+.pcard-sum { font-size: 15px; color: var(--muted); margin-top: 2px; }
+.pcard-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 0; font-size: 17px; }
+.pcard-other { display: flex; align-items: center; gap: 8px; }
+.pcard-other img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.pcard-dir { font-size: 13px; color: var(--muted); width: 32px; }
+.pcard-amt { font-weight: 700; }
+/* itemised ledger under a row on your own card */
+.ledger { margin: 10px 0 4px; padding: 10px 12px; background: #f6f6f9; border-radius: 12px; font-size: 13px; color: #5b5b66; }
+.ledger-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; line-height: 1.4; }
+.ledger-row span:first-child { overflow-wrap: anywhere; }
+.ledger-row span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ledger-row.total { font-weight: 700; color: var(--text); border-top: 1px solid #e4e4ea; margin-top: 4px; padding-top: 7px; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f5f7">
   <title>Split</title>
-  <link rel="stylesheet" href="style.css?v=202612281401">
+  <link rel="stylesheet" href="style.css?v=202612281458">
 </head>
 <body>
   <div class="app">
@@ -24,8 +24,10 @@
     <!-- Screen 2: expense list -->
     <section id="screen-list" class="screen" hidden>
       <div class="topbar">
-        <div class="me"><img id="me-avatar" alt=""><span id="me-name"></span></div>
-        <button id="switch-btn" class="link-btn" type="button">Switch</button>
+        <button id="me-pill" class="user-pill" type="button" aria-label="Switch person">
+          <img id="me-avatar" alt=""><span id="me-name"></span><svg class="caret" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7l6 6 6-6"/></svg>
+        </button>
+        <button id="split-btn" class="link-btn" type="button">View split</button>
       </div>
       <header class="hero">
         <h1 class="large-title">Expenses</h1>
@@ -79,6 +81,21 @@
       </form>
     </section>
 
+    <!-- Screen 4: split summary -->
+    <section id="screen-split" class="screen" hidden>
+      <div class="topbar">
+        <button id="split-back" class="link-btn back-btn" type="button">
+          <svg viewBox="0 0 52 52" fill="currentColor" aria-hidden="true"><path d="M48.6,23H15.4c-0.9,0-1.3-1.1-0.7-1.7l9.6-9.6c0.6-0.6,0.6-1.5,0-2.1l-2.2-2.2c-0.6-0.6-1.5-0.6-2.1,0L2.5,25c-0.6,0.6-0.6,1.5,0,2.1L20,44.6c0.6,0.6,1.5,0.6,2.1,0l2.1-2.1c0.6-0.6,0.6-1.5,0-2.1l-9.6-9.6C14,30.1,14.4,29,15.3,29h33.2c0.8,0,1.5-0.6,1.5-1.4v-3C50,23.8,49.4,23,48.6,23z"/></svg>
+          Back
+        </button>
+      </div>
+      <header class="hero">
+        <h1 class="large-title">Split</h1>
+        <p id="split-sub" class="subtitle"></p>
+      </header>
+      <div id="split-body"></div>
+    </section>
+
     <div id="menu" class="menu" hidden role="menu">
       <button type="button" role="menuitem" data-act="edit">Edit</button>
       <button type="button" role="menuitem" data-act="delete" class="danger">Delete</button>
@@ -87,6 +104,6 @@
     <div id="toast" class="toast" hidden></div>
   </div>
 
-  <script type="module" src="app.js?v=202612281401"></script>
+  <script type="module" src="app.js?v=202612281458"></script>
 </body>
 </html>

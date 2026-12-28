@@ -1,4 +1,4 @@
-import { firebaseConfig } from "./firebase-config.js?v=202612281401";
+import { firebaseConfig } from "./firebase-config.js?v=202612281458";
 
 const PEOPLE = [
   { name: "Pranjal",      img: "avatars/pranjal.jpg" },
@@ -101,7 +101,7 @@ function toast(msg) {
 const state = { user: localStorage.getItem("split-user"), expenses: null, editing: null };
 if (!PEOPLE.some((p) => p.name === state.user)) state.user = null;
 
-const screens = ["login", "list", "form"];
+const screens = ["login", "list", "form", "split"];
 function show(name) {
   screens.forEach((s) => ($("screen-" + s).hidden = s !== name));
   closeMenu();
@@ -130,17 +130,14 @@ function login(name) {
   route();
 }
 
-$("switch-btn").addEventListener("click", () => {
-  state.user = null;
-  localStorage.removeItem("split-user");
-  route();
-});
+// the name pill takes you back to the tile screen to switch person
+$("me-pill").addEventListener("click", () => show("login"));
 
 /* ---------------- Screen 2: list ---------------- */
 
 function renderList() {
   $("me-avatar").src = imgOf(state.user);
-  $("me-name").textContent = `Hi, ${state.user}`;
+  $("me-name").textContent = state.user;
   const rows = state.expenses || [];
   const total = rows.reduce((s, r) => s + r.amount, 0);
   $("summary").textContent = `${inr(total)} total · ${rows.length} ${rows.length === 1 ? "entry" : "entries"}`;
@@ -306,6 +303,149 @@ $("expense-form").addEventListener("submit", async (e) => {
   }
 });
 
+/* ---------------- Screen 4: split summary ---------------- */
+
+// All maths in whole paise so balances always add up to exactly zero.
+function computeSplit(expenses) {
+  const net = Object.fromEntries(PEOPLE.map((p) => [p.name, 0]));
+  let total = 0;
+  for (const e of expenses) {
+    const paise = Math.round(e.amount * 100);
+    const who = e.splitBetween.length ? e.splitBetween : PEOPLE.map((p) => p.name);
+    const base = Math.floor(paise / who.length);
+    const rem = paise - base * who.length; // leftover paise stay with the payer
+    total += paise;
+    net[e.paidBy] += paise - rem;
+    who.forEach((n) => (net[n] -= base));
+  }
+  // match biggest debtor with biggest creditor until everyone is square
+  const side = (sign) =>
+    PEOPLE.map((p) => ({ name: p.name, left: net[p.name] * sign })).filter((x) => x.left > 0);
+  const creditors = side(1), debtors = side(-1), transfers = [];
+  const biggest = (arr) => arr.reduce((a, b) => (b.left > a.left ? b : a));
+  while (debtors.some((d) => d.left > 0) && creditors.some((c) => c.left > 0)) {
+    const d = biggest(debtors.filter((x) => x.left > 0));
+    const c = biggest(creditors.filter((x) => x.left > 0));
+    const amt = Math.min(d.left, c.left);
+    transfers.push({ from: d.name, to: c.name, paise: amt });
+    d.left -= amt;
+    c.left -= amt;
+  }
+  return { net, transfers, total };
+}
+const inrP = (paise) => inr(paise / 100);
+
+// Effect of one expense on one person's balance, in paise (negative = they owe)
+function entryEffect(e, p) {
+  const paise = Math.round(e.amount * 100);
+  const who = e.splitBetween.length ? e.splitBetween : PEOPLE.map((x) => x.name);
+  const base = Math.floor(paise / who.length);
+  const rem = paise - base * who.length;
+  return (e.paidBy === p ? paise - rem : 0) - (who.includes(p) ? base : 0);
+}
+const fmtSigned = (p) => (p < 0 ? "−" : "") + inrP(Math.abs(p));
+
+// Itemised "how does this add up" block for a debtor's amount
+function ledgerBlock(person, mode, toMe) {
+  const wrap = el("div", "ledger");
+  const line = (label, text, cls) => {
+    const r = el("div", "ledger-row" + (cls ? " " + cls : ""));
+    r.append(el("span", "", label), el("span", "", text));
+    wrap.append(r);
+  };
+  let owed = 0;
+  for (const e of splitRows) {
+    const eff = entryEffect(e, person);
+    if (eff === 0) continue;
+    owed -= eff;
+    line(e.note, fmtSigned(-eff));
+  }
+  const others = splitTransfers.filter((t) => t.from === person && (mode === "get" ? t.to !== state.user : false));
+  if (others.length) {
+    line(`${person === state.user ? "You owe" : person + " owes"} in total`, inrP(owed), "total");
+    others.forEach((t) => line(`Paid separately to ${t.to}`, "−" + inrP(t.paise)));
+    line("Comes to you", inrP(toMe), "total");
+  } else {
+    line("Total", inrP(owed), "total");
+  }
+  return wrap;
+}
+
+function personCard(name, mode, rows, isYou) {
+  const card = el("div", "pcard" + (isYou ? " you" : ""));
+  const head = el("div", "pcard-head");
+  const img = el("img");
+  img.src = imgOf(name);
+  img.alt = "";
+  const sum = rows.reduce((s, r) => s + r.paise, 0);
+  const who = el("div", "pcard-who");
+  who.append(
+    el("div", "pcard-name", isYou ? `${name} (you)` : name),
+    el("div", "pcard-sum", `${mode === "pay" ? "pays" : "gets"} ${inrP(sum)}`)
+  );
+  head.append(img, who);
+  card.append(head);
+  for (const r of rows) {
+    const other = mode === "pay" ? r.to : r.from;
+    const row = el("div", "pcard-row");
+    const left = el("span", "pcard-other");
+    const a = el("img");
+    a.src = imgOf(other);
+    a.alt = "";
+    left.append(el("span", "pcard-dir", mode === "pay" ? "to" : "from"), a, other);
+    row.append(left, el("span", "pcard-amt", inrP(r.paise)));
+    card.append(row);
+    if (isYou && mode === "get") card.append(ledgerBlock(other, "get", r.paise));
+  }
+  return card;
+}
+
+let splitRows = [], splitTransfers = [];
+function renderSplit() {
+  const rows = state.expenses || [];
+  splitRows = rows;
+  const body = $("split-body");
+  body.replaceChildren();
+  if (!rows.length) {
+    $("split-sub").textContent = "";
+    body.append(el("div", "empty", "Nothing to split yet."));
+    return;
+  }
+  const { net, transfers, total } = computeSplit(rows);
+  splitTransfers = transfers;
+  $("split-sub").textContent = `Based on ${rows.length} ${rows.length === 1 ? "expense" : "expenses"} · ${inrP(total)}`;
+
+  const me = state.user, mine = net[me];
+  const hero = el("div", "hero-card " + (mine > 0 ? "get" : mine < 0 ? "owe" : "even"));
+  if (mine === 0) {
+    hero.append(el("div", "hero-label", "You're all settled"), el("div", "hero-amt", "₹0"));
+  } else {
+    const n = transfers.filter((t) => (mine > 0 ? t.to : t.from) === me).length;
+    hero.append(
+      el("div", "hero-label", mine > 0 ? "You get back" : "You owe"),
+      el("div", "hero-amt", inrP(Math.abs(mine))),
+      el("div", "hero-sub", `${mine > 0 ? "from" : "to"} ${n} ${n === 1 ? "person" : "people"}`)
+    );
+  }
+  body.append(hero);
+
+  if (!transfers.length) return;
+  body.append(el("h2", "section-title", "Who pays whom"));
+  const list = el("div", "pcards");
+  const payers = [...new Set(transfers.map((t) => t.from))];
+  // your own card first
+  if (mine > 0) list.append(personCard(me, "get", transfers.filter((t) => t.to === me), true));
+  const ordered = payers.includes(me) ? [me, ...payers.filter((p) => p !== me)] : payers;
+  for (const p of ordered) list.append(personCard(p, "pay", transfers.filter((t) => t.from === p), p === me));
+  body.append(list);
+
+  const idle = PEOPLE.map((p) => p.name).filter((n) => n !== me && !payers.includes(n));
+  if (idle.length) body.append(el("p", "hint", `Nothing to pay: ${idle.join(", ")}`));
+}
+
+$("split-btn").addEventListener("click", () => { renderSplit(); show("split"); });
+$("split-back").addEventListener("click", () => route());
+
 /* ---------------- Routing ---------------- */
 
 function route() {
@@ -336,6 +476,7 @@ store.subscribe(
     if (first) return route();
     // live update: only re-render if the list screen is visible
     if (!$("screen-list").hidden) renderList();
+    if (!$("screen-split").hidden) renderSplit();
   },
   (err) => {
     console.error(err);
